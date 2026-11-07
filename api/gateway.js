@@ -14,11 +14,11 @@ export default async function handler(req,res) {
    if((req.headers['content-type']||'').split(';')[0]!=='application/json') throw new HttpError(415,'JSON_REQUIRED');
    if (req.body !== undefined) {
     const text=Buffer.isBuffer(req.body)?req.body.toString():typeof req.body==='string'?req.body:JSON.stringify(req.body);
-    if(Buffer.byteLength(text)>131072) throw new HttpError(413,'BODY_TOO_LARGE');
+    if(Buffer.byteLength(text)>65536) throw new HttpError(413,'BODY_TOO_LARGE');
     try {body=JSON.parse(text);} catch {throw new HttpError(400,'INVALID_JSON');}
    } else {
     const chunks=[];let size=0;
-    for await(const chunk of req) { size+=Buffer.byteLength(chunk); if(size>131072) throw new HttpError(413,'BODY_TOO_LARGE');chunks.push(Buffer.from(chunk)); }
+    for await(const chunk of req) { size+=Buffer.byteLength(chunk); if(size>65536) throw new HttpError(413,'BODY_TOO_LARGE');chunks.push(Buffer.from(chunk)); }
     try {body=JSON.parse(Buffer.concat(chunks).toString());} catch {throw new HttpError(400,'INVALID_JSON');}
    }
   }

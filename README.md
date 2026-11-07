@@ -19,7 +19,7 @@ Upload uses `Authorization: Bearer <INFRA_UPLOAD_SECRET>` and
 `Content-Type: application/json`; request body is the encrypted envelope itself,
 not a plaintext prediction, model credential, wallet keyfile, or wrapper object.
 The API validates the pinned SN89 envelope shape and cryptographic binding.
-It does not decrypt or grade predictions. Payloads are limited to 128 KiB.
+It does not decrypt or grade predictions. Payloads are limited to 64 KiB.
 
 ## Persistence and retries
 
