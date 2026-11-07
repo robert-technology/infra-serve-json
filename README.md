@@ -89,3 +89,19 @@ curl --fail-with-body --request PUT \
 Validators GET that exact URL with no authentication. Replace HOTKEY/NONCE with
 those used to prepare the on-chain commitment. Never use plaintext model JSON
 as `encrypted-envelope.json`.
+
+## Check a deployed project
+
+After setting the local and deployed `INFRA_UPLOAD_SECRET` to the same value:
+
+```bash
+python3 tools/check_deployment.py
+```
+
+The default target is https://infra-serve-json.vercel.app. Override it with
+`--url https://YOUR-PRODUCTION-DOMAIN`. The script reads only the upload secret
+from `.env.local`, never prints it, and checks authenticated upload, public
+retrieval, discovery and identical retry behavior. It uses a reserved synthetic
+testnet path and makes no blockchain submission. Each run leaves one small test
+object in your persistent store; remove those test objects through the storage
+dashboard if desired. It does not remove or modify real predictions.
