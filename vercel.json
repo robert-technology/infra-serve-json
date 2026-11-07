@@ -1,0 +1,1 @@
+{"outputDirectory":"public","rewrites":[{"source":"/api/v1/sn89/blobs/:environment/:address/:file","destination":"/api/gateway?environment=:environment&address=:address&file=:file"}],"functions":{"api/gateway.js":{"maxDuration":30}}}

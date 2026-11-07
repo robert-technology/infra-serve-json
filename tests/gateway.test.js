@@ -1,0 +1,17 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {gateway,HttpError} from '../lib/gateway.js';
+const address='5'.repeat(48),file='a'.repeat(32)+'.json',secret='s'.repeat(40);
+function envelope(){const blob={v:1,round:123,hk:address,owner_pk:'11'.repeat(32),commit:'22'.repeat(32),C:{nonce:'33'.repeat(12),ct:'44'.repeat(32)},W_owner:{pke:'55'.repeat(32),nonce:'66'.repeat(12),ct:'77'.repeat(48)},W_time:{ct:'88'.repeat(100)},alg:'x25519-hkdf-sha256+chacha20poly1305+drand-tlock'};blob.binding=createHash('sha256').update(address+':123:').update(Buffer.from(blob.owner_pk,'hex')).update(':').update(Buffer.from(blob.W_owner.pke,'hex')).digest('hex');return blob;}
+function memory(){const values=new Map();return {values,async read(p){return values.has(p)?JSON.parse(values.get(p)):null;},async create(p,b){if(values.has(p))throw new Error('exists');values.set(p,b);},isConflict(e){return e.message==='exists';},async index(prefix){return [...values.keys()].filter(k=>k.startsWith(prefix)).map(k=>k.slice(prefix.length,-5));}};}
+const input=()=>({method:'PUT',environment:'mainnet',address,file,authorization:'Bearer '+secret,body:envelope()});
+test('upload then public read and automatic hotkey index',async()=>{const store=memory();assert.equal((await gateway(input(),store,secret)).status,201);assert.deepEqual((await gateway({...input(),method:'GET',authorization:undefined},store,secret)).data,envelope());assert.deepEqual((await gateway({...input(),method:'GET',file:'index.json'},store,secret)).data,{nonces:['a'.repeat(32)]});});
+test('identical retry succeeds but replacing committed data fails',async()=>{const store=memory();await gateway(input(),store,secret);assert.equal((await gateway(input(),store,secret)).data.duplicate,true);const req=input();req.body.commit='ff'.repeat(32);await assert.rejects(gateway(req,store,secret),e=>e.status===409);});
+test('concurrent creates are immutable',async()=>{const store=memory();const replies=await Promise.all([gateway(input(),store,secret),gateway(input(),store,secret)]);assert.deepEqual(replies.map(r=>r.status).sort(),[200,201]);assert.equal(store.values.size,1);});
+test('auth blocks uploads before storage',async()=>{const store=memory();await assert.rejects(gateway({...input(),authorization:'Bearer wrong'},store,secret),e=>e.status===401);assert.equal(store.values.size,0);});
+test('missing secret fails closed',async()=>{await assert.rejects(gateway(input(),memory(),''),e=>e.status===503);});
+test('reject plaintext and unknown fields',async()=>{const req=input();req.body.direction='LONG';await assert.rejects(gateway(req,memory(),secret),e=>e.status===422);});
+test('reject wrong binding, hotkey, traversal and network',async()=>{for(const mutate of [r=>r.body.binding='00'.repeat(32),r=>r.body.hk='6'.repeat(48),r=>r.file='../secret',r=>r.environment='other']){const req=input();mutate(req);await assert.rejects(gateway(req,memory(),secret),e=>e instanceof HttpError);}});
+test('missing before post-broadcast upload is not cached',async()=>{const store=memory();await assert.rejects(gateway({...input(),method:'GET'},store,secret),e=>e.status===404);await gateway(input(),store,secret);assert.equal((await gateway({...input(),method:'GET'},store,secret)).status,200);});
+test('delete and index writes unavailable',async()=>{await assert.rejects(gateway({...input(),method:'DELETE'},memory(),secret),e=>e.status===405);await assert.rejects(gateway({...input(),file:'index.json'},memory(),secret),e=>e.status===405);});
